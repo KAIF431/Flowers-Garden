@@ -129,29 +129,54 @@ const skyMesh = new THREE.Mesh(
       }
       float fbm(vec2 p) {
         float v = 0.0; float a = 0.5;
-        for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.04; a *= 0.5; }
+        for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
         return v;
       }
 
       void main() {
         vec3 dir = normalize(vWorldPos);
+        vec3 sDir = normalize(uSunDir);
         float h = clamp(dir.y, 0.0, 1.0);
+        float sunAmt = max(dot(dir, sDir), 0.0);
 
-        vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.28, h));
-        col = mix(col, uTopColor, smoothstep(0.20, 0.85, h));
+        // Physically-inspired 360° sky: warm sunward scattering vs deeper anti-solar sky
+        vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.26, h));
+        col = mix(col, uTopColor, smoothstep(0.18, 0.85, h));
 
-        if (dir.y > 0.03) {
-          vec2 cloudUv = dir.xz / (dir.y + 0.18) * 0.85 + vec2(uTime * 0.010, uTime * 0.004);
-          float c = fbm(cloudUv);
-          float mask = smoothstep(0.49, 0.84, c) * smoothstep(0.03, 0.22, dir.y);
-          vec3 cloudCol = mix(uHorizonColor * 1.1, vec3(0.98, 0.96, 0.94), 0.5);
-          cloudCol = mix(cloudCol, uTopColor * 1.35, uNightMix * 0.85);
-          col = mix(col, cloudCol, mask * mix(0.48, 0.15, uNightMix));
+        // Sunward atmospheric Mie glow (golden-peach sunset / silver moon halo)
+        float horizonMask = smoothstep(0.65, 0.0, h);
+        col += uSunColor * pow(sunAmt, 3.0) * horizonMask * mix(0.38, 0.14, uNightMix);
+        col += uSunColor * pow(sunAmt, 14.0) * mix(0.45, 0.24, uNightMix);
+
+        // Crisp Sun / Moon disc
+        float disc = smoothstep(0.9991, 0.9996, dot(dir, sDir));
+        col += uSunColor * disc * mix(2.2, 1.4, uNightMix);
+
+        // Subtle Milky Way band at night
+        if (uNightMix > 0.05 && dir.y > 0.02) {
+          vec2 mwUv = vec2(dir.x * 1.4 + dir.z * 0.9, dir.y * 1.8 - dir.x * 0.7);
+          float band = exp(-pow((dir.x * 0.65 + dir.z * 0.45 - dir.y * 0.55) * 3.4, 2.0));
+          float dust = fbm(mwUv * 3.5);
+          vec3 milkyCol = vec3(0.24, 0.30, 0.52) * band * smoothstep(0.32, 0.85, dust);
+          col += milkyCol * uNightMix * 0.75 * smoothstep(0.02, 0.25, dir.y);
         }
 
-        float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
-        col += uSunColor * pow(sunAmt, 10.0) * mix(0.42, 0.18, uNightMix);
-        col += uSunColor * pow(sunAmt, 210.0) * 1.25;
+        // Realistic multi-layered clouds lit from below by sun/sunset
+        if (dir.y > 0.02) {
+          vec2 cloudUv = dir.xz / (dir.y + 0.16) * 0.80 + vec2(uTime * 0.009, uTime * 0.0035);
+          float c1 = fbm(cloudUv);
+          float c2 = fbm(cloudUv * 2.3 - vec2(uTime * 0.004, 0.0));
+          float c = c1 * 0.7 + c2 * 0.3;
+          float mask = smoothstep(0.47, 0.82, c) * smoothstep(0.02, 0.20, dir.y);
+
+          // Sunlit cloud rim vs shadowed cloud belly
+          vec3 cloudShadow = mix(uMidColor * 0.85, vec3(0.05, 0.08, 0.15), uNightMix);
+          vec3 cloudLit = mix(vec3(1.0, 0.96, 0.90), uSunColor * 1.25, 0.6 + 0.4 * pow(sunAmt, 2.0));
+          cloudLit = mix(cloudLit, vec3(0.22, 0.28, 0.42), uNightMix);
+          vec3 cloudCol = mix(cloudShadow, cloudLit, smoothstep(0.45, 0.78, c1) * (0.45 + 0.55 * sunAmt));
+
+          col = mix(col, cloudCol, mask * mix(0.62, 0.24, uNightMix));
+        }
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -600,12 +625,15 @@ const flowerMat = new THREE.ShaderMaterial({
       float alpha = dayCol.a * baseFade;
       if (alpha < 0.26) discard;
 
-      float ao = mix(0.58, 1.0, smoothstep(0.0, 0.36, vHeightUv));
+      float ao = mix(0.55, 1.0, smoothstep(0.0, 0.36, vHeightUv));
       vec3 litDay = dayCol.rgb * vTint * ao;
-      litDay *= mix(vec3(0.98, 0.99, 1.01), vec3(1.06, 0.90, 0.80), uSunsetMix);
-      litDay += uSunColor * pow(vHeightUv, 2.2) * 0.08;
+      // Rich golden-rose sunset grading + warm backlit petal translucency
+      litDay *= mix(vec3(0.98, 0.99, 1.01), vec3(1.12, 0.86, 0.72), uSunsetMix);
+      litDay += uSunColor * pow(vHeightUv, 2.0) * mix(0.07, 0.16, uSunsetMix);
 
-      vec3 col = mix(litDay, nightCol.rgb * vTint * ao, uNightMix);
+      // Moonlit silver-indigo tint + subtle soft bioluminescent petal shimmer at night
+      vec3 moonLit = dayCol.rgb * vTint * ao * vec3(0.22, 0.30, 0.48) + nightCol.rgb * vTint * ao * 0.55;
+      vec3 col = mix(litDay, moonLit, uNightMix);
 
       float dofFade = 0.0;
       if (uFocusActive > 0.01) {
@@ -918,25 +946,25 @@ const MOOD_PRESETS = {
     clock: '07:30 · Morning Dew',
   },
   sunset: {
-    top: new THREE.Color('#232046'),
-    mid: new THREE.Color('#b64c7d'),
-    horizon: new THREE.Color('#f7ad6e'),
-    sunColor: new THREE.Color('#ffe09e'),
-    sunY: 0.12,
-    nightMix: 0.06,
+    top: new THREE.Color('#1a1b3a'),
+    mid: new THREE.Color('#9e426c'),
+    horizon: new THREE.Color('#f79b5c'),
+    sunColor: new THREE.Color('#ffd084'),
+    sunY: 0.09,
+    nightMix: 0.08,
     sunsetMix: 1.0,
-    stars: 0.25,
+    stars: 0.32,
     clock: '19:11 · Golden Dusk',
   },
   night: {
-    top: new THREE.Color('#050814'),
-    mid: new THREE.Color('#0e1a36'),
-    horizon: new THREE.Color('#1c2d4a'),
-    sunColor: new THREE.Color('#dce8ff'),
-    sunY: 0.36,
+    top: new THREE.Color('#030612'),
+    mid: new THREE.Color('#0a152e'),
+    horizon: new THREE.Color('#152642'),
+    sunColor: new THREE.Color('#e6efff'),
+    sunY: 0.34,
     nightMix: 1.0,
     sunsetMix: 0.0,
-    stars: 0.92,
+    stars: 0.96,
     clock: '22:40 · Starry Night',
   },
 };
