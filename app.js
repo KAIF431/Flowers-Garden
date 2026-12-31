@@ -414,61 +414,61 @@ function addFlower(x, z, spIdx, scaleMult = 1.0, yOverride = null) {
   });
 }
 
-// 1. Lotus blooms inside the water pond
-for (let i = 0; i < 42; i++) {
+// 1. Richer Lotus & water lily blooms inside the water pond
+for (let i = 0; i < 85; i++) {
   const ang = Math.random() * Math.PI * 2;
-  const r = Math.sqrt(Math.random()) * 0.82;
+  const r = Math.sqrt(Math.random()) * 0.85;
   const x = POND.x + Math.cos(ang) * POND.rx * r;
   const z = POND.z + Math.sin(ang) * POND.ry * r;
   addFlower(x, z, 9, 0.85, -0.09);
 }
 
-// 2. Curated 360° flower beds + foliage borders
-const TARGET_FLOWERS = 6800;
+// 2. Ultra-dense 22,000+ curated 360° flower beds + foliage borders
+const TARGET_FLOWERS = 22000;
 let attempts = 0;
-while (flowerItems.length < TARGET_FLOWERS && attempts < 22000) {
+while (flowerItems.length < TARGET_FLOWERS && attempts < 55000) {
   attempts++;
   const ang = Math.random() * Math.PI * 2;
-  const r = 1.6 + Math.pow(Math.random(), 0.62) * (WORLD_RADIUS - 2.5);
+  const r = 1.15 + Math.pow(Math.random(), 0.52) * (WORLD_RADIUS - 2.0);
   const x = Math.cos(ang) * r;
   const z = Math.sin(ang) * r;
 
   // Keep stone walkway & water pond clear
-  if (distToPath(x, z) < 1.35 || isInsidePond(x, z, 0.6)) continue;
+  if (distToPath(x, z) < 1.28 || isInsidePond(x, z, 0.5)) continue;
 
-  // Choose species by botanical zone (angle + distance)
+  // Choose species by botanical zone (angle + distance) with rich variety
   let spIdx;
   const normAng = (ang + Math.PI * 2) % (Math.PI * 2);
 
-  if (distToPath(x, z) < 3.2) {
-    // Path borders: Crimson Roses (0), Blush Peonies (1), White Daisies (6), Ferns (14)
-    const borderPool = [0, 0, 1, 1, 6, 14, 12];
+  if (distToPath(x, z) < 3.4) {
+    // Path borders: Crimson Roses (0), Blush Peonies (1), White Daisies (6), Coral Tulips (4), Ferns (14)
+    const borderPool = [0, 0, 1, 1, 6, 4, 15, 14, 12];
     spIdx = borderPool[Math.floor(Math.random() * borderPool.length)];
   } else if (normAng < Math.PI * 0.5) {
-    // Quadrant 1: Tall Golden Sunflowers (2) + Scarlet Hibiscus (8) + Meadow Grass (12)
-    const q1 = [2, 2, 2, 8, 10, 12, 14];
+    // Quadrant 1: Tall Golden Sunflowers (2), Scarlet Hibiscus (8), Saffron Marigold (10), Crimson Roses (0)
+    const q1 = [2, 2, 8, 8, 10, 0, 12, 14];
     spIdx = q1[Math.floor(Math.random() * q1.length)];
   } else if (normAng < Math.PI) {
-    // Quadrant 2: Purple Lavender (5) + Purple Lupine (13) + Blue Orchid (7)
-    const q2 = [5, 5, 5, 13, 13, 7, 12];
+    // Quadrant 2: Purple Lavender (5), Purple Lupine (13), Blue Orchid (7), White Daisies (6)
+    const q2 = [5, 5, 13, 13, 7, 7, 6, 12];
     spIdx = q2[Math.floor(Math.random() * q2.length)];
   } else if (normAng < Math.PI * 1.5) {
-    // Quadrant 3: Coral Tulips (4) + Scarlet Poppies (11) + Pink Cosmos (15)
-    const q3 = [4, 4, 4, 11, 11, 15, 14];
+    // Quadrant 3: Coral Tulips (4), Scarlet Poppies (11), Pink Cosmos (15), Saffron Marigold (10)
+    const q3 = [4, 4, 11, 11, 15, 10, 14];
     spIdx = q3[Math.floor(Math.random() * q3.length)];
   } else {
-    // Quadrant 4: Stargazer Lilies (3) + Blush Peonies (1) + Pink Cosmos (15) + White Daisies (6)
-    const q4 = [3, 3, 1, 1, 15, 6, 12];
+    // Quadrant 4: Stargazer Lilies (3), Blush Peonies (1), Pink Cosmos (15), Blue Orchid (7), Daisies (6)
+    const q4 = [3, 3, 1, 1, 15, 7, 6, 12];
     spIdx = q4[Math.floor(Math.random() * q4.length)];
   }
 
-  // Spawn a tight little cluster (3-5 blooms together) for natural garden fullness
-  const clusterSize = 3 + Math.floor(Math.random() * 3);
+  // Spawn a lush, overflowing cluster (5-8 blooms together)
+  const clusterSize = 5 + Math.floor(Math.random() * 4);
   for (let k = 0; k < clusterSize && flowerItems.length < TARGET_FLOWERS; k++) {
-    const ox = x + (Math.random() - 0.5) * 0.9;
-    const oz = z + (Math.random() - 0.5) * 0.9;
-    if (distToPath(ox, oz) < 1.25 || isInsidePond(ox, oz, 0.5)) continue;
-    const useFoliage = k === clusterSize - 1 && Math.random() < 0.45 ? (Math.random() < 0.5 ? 12 : 14) : spIdx;
+    const ox = x + (Math.random() - 0.5) * 1.15;
+    const oz = z + (Math.random() - 0.5) * 1.15;
+    if (distToPath(ox, oz) < 1.18 || isInsidePond(ox, oz, 0.45)) continue;
+    const useFoliage = k === clusterSize - 1 && Math.random() < 0.4 ? (Math.random() < 0.5 ? 12 : 14) : spIdx;
     addFlower(ox, oz, useFoliage);
   }
 }
