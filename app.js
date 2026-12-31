@@ -35,11 +35,10 @@ SPECIES.forEach((sp, idx) => {
   for (let i = 0; i < sp.weight; i++) SPECIES_POOL.push(idx);
 });
 
-// Compact, ultra-dense valley so flowers & grass form a thick overflowing carpet to the horizon
-const WORLD_RADIUS = 56;
-const FLOWER_COUNT = 8200;
-const GRASS_COUNT = 42000;
-const EYE_HEIGHT = 1.38;
+// Compact, ultra-dense valley so real flower photos form a seamless carpet with zero bare ground
+const WORLD_RADIUS = 48;
+const FLOWER_COUNT = 9500;
+const EYE_HEIGHT = 1.18;
 
 function getTerrainHeight(x, z) {
   const h1 = Math.sin(x * 0.045) * Math.cos(z * 0.045) * 1.45;
@@ -261,12 +260,12 @@ const terrain = new THREE.Mesh(
       varying vec3 vNormal;
       void main() {
         vec3 tex = texture2D(uMap, vUv).rgb;
-        // Rich lush meadow moss base so ground blends seamlessly under dense grass
-        vec3 meadowBase = vec3(0.16, 0.34, 0.11);
-        vec3 col = mix(meadowBase, tex * vec3(1.15, 1.45, 0.95), 0.55);
+        // Deep natural foliage shadow bed under the dense flower carpet
+        vec3 shadowBed = vec3(0.05, 0.12, 0.04);
+        vec3 col = mix(shadowBed, tex * vec3(0.65, 0.85, 0.55), 0.35);
         float slope = clamp(dot(vNormal, vec3(0.0, 1.0, 0.0)), 0.55, 1.0);
         col *= slope * mix(vec3(0.95, 0.92, 0.85), vec3(0.20, 0.28, 0.36), uNightMix);
-        float fog = smoothstep(18.0, 68.0, vDist);
+        float fog = smoothstep(14.0, 52.0, vDist);
         col = mix(col, uFogColor, fog);
         gl_FragColor = vec4(col, 1.0);
       }
@@ -312,113 +311,7 @@ scene.add(
   )
 );
 
-// ==================== 42,000+ LUSH LOW MEADOW GRASS BLADES ====================
-const bladeBase = new THREE.PlaneGeometry(0.055, 0.42, 1, 3);
-bladeBase.translate(0, 0.21, 0);
-const bPos = bladeBase.attributes.position;
-for (let i = 0; i < bPos.count; i++) {
-  const t = bPos.getY(i) / 0.42;
-  bPos.setX(i, bPos.getX(i) * (1.0 - Math.pow(t, 1.25) * 0.90));
-  bPos.setZ(i, Math.pow(t, 2.0) * 0.09);
-}
-
-const grassGeo = new THREE.InstancedBufferGeometry();
-grassGeo.index = bladeBase.index;
-grassGeo.attributes.position = bladeBase.attributes.position;
-grassGeo.attributes.uv = bladeBase.attributes.uv;
-grassGeo.instanceCount = GRASS_COUNT;
-
-const gOffsets = new Float32Array(GRASS_COUNT * 3);
-const gScales = new Float32Array(GRASS_COUNT);
-const gRotations = new Float32Array(GRASS_COUNT);
-const gPhases = new Float32Array(GRASS_COUNT);
-
-for (let i = 0; i < GRASS_COUNT; i++) {
-  const angle = Math.random() * Math.PI * 2;
-  const r = 0.85 + Math.pow(Math.random(), 0.52) * (WORLD_RADIUS * 0.96);
-  const x = Math.cos(angle) * r;
-  const z = Math.sin(angle) * r;
-  gOffsets[i * 3] = x;
-  gOffsets[i * 3 + 1] = getTerrainHeight(x, z) - 0.02;
-  gOffsets[i * 3 + 2] = z;
-  gScales[i] = 0.65 + Math.random() * 0.75; // stays natural & below eye-level
-  gRotations[i] = Math.random() * Math.PI * 2;
-  gPhases[i] = Math.random() * Math.PI * 2;
-}
-grassGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(gOffsets, 3));
-grassGeo.setAttribute('aScale', new THREE.InstancedBufferAttribute(gScales, 1));
-grassGeo.setAttribute('aRot', new THREE.InstancedBufferAttribute(gRotations, 1));
-grassGeo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(gPhases, 1));
-
-const grassUniforms = {
-  uTime: { value: 0 },
-  uFogColor: groundUniforms.uFogColor,
-  uSunColor: skyUniforms.uSunColor,
-  uNightMix: groundUniforms.uNightMix,
-};
-
-const grassMesh = new THREE.Mesh(
-  grassGeo,
-  new THREE.ShaderMaterial({
-    side: THREE.DoubleSide,
-    uniforms: grassUniforms,
-    vertexShader: `
-      attribute vec3 aOffset;
-      attribute float aScale;
-      attribute float aRot;
-      attribute float aPhase;
-      uniform float uTime;
-      varying float vH;
-      varying float vDist;
-      varying float vWind;
-
-      void main() {
-        vH = uv.y;
-        vec3 pos = position * vec3(1.0, aScale, 1.0);
-        float c = cos(aRot);
-        float s = sin(aRot);
-        vec3 rotated = vec3(pos.x * c - pos.z * s, pos.y, pos.x * s + pos.z * c);
-
-        float wind = sin(uTime * 1.85 + aOffset.x * 0.22 + aOffset.z * 0.18 + aPhase * 0.35) * 0.15;
-        float gust = cos(uTime * 0.8 - aOffset.x * 0.09) * 0.08;
-        vWind = wind + gust;
-        rotated.x += pow(uv.y, 1.6) * vWind * aScale;
-        rotated.z += pow(uv.y, 1.6) * (vWind * 0.45) * aScale;
-
-        vec4 mv = modelViewMatrix * vec4(rotated + aOffset, 1.0);
-        vDist = -mv.z;
-        gl_Position = projectionMatrix * mv;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uFogColor;
-      uniform vec3 uSunColor;
-      uniform float uNightMix;
-      varying float vH;
-      varying float vDist;
-      varying float vWind;
-
-      void main() {
-        vec3 rootCol = vec3(0.08, 0.20, 0.06);
-        vec3 midCol = vec3(0.20, 0.42, 0.14);
-        vec3 tipCol = vec3(0.38, 0.56, 0.20);
-        vec3 col = mix(rootCol, midCol, smoothstep(0.0, 0.55, vH));
-        col = mix(col, tipCol, smoothstep(0.55, 1.0, vH));
-
-        col += uSunColor * max(0.0, vWind) * vH * 0.34 * (1.0 - uNightMix);
-        col *= mix(vec3(0.95, 0.92, 0.85), vec3(0.22, 0.32, 0.42), uNightMix);
-
-        float fog = smoothstep(18.0, 68.0, vDist);
-        col = mix(col, uFogColor, fog);
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `,
-  })
-);
-grassMesh.frustumCulled = false;
-scene.add(grassMesh);
-
-// ==================== 8,200+ CLUSTERED REAL PHOTO FLOWERS ("GUCCHA") ====================
+// ==================== 9,500+ OVERLAPPING REAL PHOTO FLOWER SEA ("GUCCHA") ====================
 const flowerPlane = new THREE.PlaneGeometry(1, 1, 1, 6);
 flowerPlane.translate(0, 0.5, 0);
 
@@ -436,18 +329,18 @@ const fTints = new Float32Array(FLOWER_COUNT * 3);
 
 const flowerData = [];
 
-// Create 680 rich botanical clusters ("guccha") packed across the 360° valley
-const CLUSTER_COUNT = 680;
+// Create 750 tight botanical clusters ("guccha") packed shoulder-to-shoulder
+const CLUSTER_COUNT = 750;
 const clusters = [];
 for (let c = 0; c < CLUSTER_COUNT; c++) {
   const ang = Math.random() * Math.PI * 2;
-  const r = 1.4 + Math.pow(Math.random(), 0.56) * (WORLD_RADIUS - 2.0);
+  const r = 1.0 + Math.pow(Math.random(), 0.58) * (WORLD_RADIUS - 1.5);
   clusters.push({
     x: Math.cos(ang) * r,
     z: Math.sin(ang) * r,
     primarySp: BLOOM_INDICES[Math.floor(Math.random() * BLOOM_INDICES.length)],
     secondarySp: BLOOM_INDICES[Math.floor(Math.random() * BLOOM_INDICES.length)],
-    spread: 0.45 + Math.random() * 1.15,
+    spread: 0.35 + Math.random() * 0.85,
   });
 }
 
@@ -540,10 +433,10 @@ const flowerMat = new THREE.ShaderMaterial({
 
       vec3 localPos = right * (position.x * aScale.x) + vec3(0.0, position.y * aScale.y, 0.0);
 
-      float sway = sin(uTime * 1.45 + aOffset.x * 0.22 + aOffset.z * 0.18 + aPhase) * 0.12;
-      float gust = cos(uTime * 0.68 - aOffset.x * 0.09) * 0.06;
+      float sway = sin(uTime * 1.15 + aOffset.x * 0.22 + aOffset.z * 0.18 + aPhase) * 0.055;
+      float gust = cos(uTime * 0.55 - aOffset.x * 0.09) * 0.03;
       float bend = pow(uv.y, 1.55) * aScale.y * (sway + gust);
-      localPos += right * bend + toCam * (bend * 0.22);
+      localPos += right * bend + toCam * (bend * 0.18);
 
       vec3 worldPos = aOffset + localPos;
       vWorldPos = worldPos;
@@ -592,7 +485,7 @@ const flowerMat = new THREE.ShaderMaterial({
         col = mix(col, bokehCol, dofFade);
       }
 
-      float fog = smoothstep(18.0, 68.0, vDist);
+      float fog = smoothstep(14.0, 52.0, vDist);
       col = mix(col, uFogColor, fog);
 
       gl_FragColor = vec4(col, alpha * (1.0 - dofFade * 0.30));
@@ -1010,7 +903,6 @@ function animate() {
 
   skyUniforms.uTime.value = elapsed;
   flowerUniforms.uTime.value = elapsed;
-  grassUniforms.uTime.value = elapsed;
   particleMat.uniforms.uTime.value = elapsed;
   starMat.uniforms.uTime.value = elapsed;
 
