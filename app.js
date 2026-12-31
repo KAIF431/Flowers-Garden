@@ -6,69 +6,80 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 // 16 real DSLR botanical species mapped to our 4x4 texture atlas (col, row)
 const SPECIES = [
-  { col: 0, row: 0, name: 'Crimson Garden Rose', h: 1.02, w: 0.92, weight: 12 },
-  { col: 1, row: 0, name: 'Blush Pink Peony', h: 0.98, w: 0.94, weight: 12 },
-  { col: 2, row: 0, name: 'Golden Sunflower', h: 1.48, w: 1.08, weight: 8 },
-  { col: 3, row: 0, name: 'Stargazer Lily', h: 1.12, w: 0.96, weight: 10 },
+  { col: 0, row: 0, name: 'Crimson Garden Rose', h: 1.05, w: 0.92 },     // 0
+  { col: 1, row: 0, name: 'Blush Pink Peony', h: 1.00, w: 0.95 },        // 1
+  { col: 2, row: 0, name: 'Golden Sunflower', h: 1.75, w: 1.18 },        // 2
+  { col: 3, row: 0, name: 'Stargazer Lily', h: 1.18, w: 0.98 },          // 3
 
-  { col: 0, row: 1, name: 'Coral Flame Tulip', h: 0.88, w: 0.72, weight: 12 },
-  { col: 1, row: 1, name: 'English Lavender', h: 1.04, w: 0.84, weight: 12 },
-  { col: 2, row: 1, name: 'White Shasta Daisy', h: 0.84, w: 0.78, weight: 12 },
-  { col: 3, row: 1, name: 'Blue Vanda Orchid', h: 1.08, w: 0.88, weight: 7 },
+  { col: 0, row: 1, name: 'Coral Flame Tulip', h: 0.92, w: 0.72 },       // 4
+  { col: 1, row: 1, name: 'English Lavender', h: 1.08, w: 0.88 },        // 5
+  { col: 2, row: 1, name: 'White Shasta Daisy', h: 0.85, w: 0.80 },      // 6
+  { col: 3, row: 1, name: 'Blue Vanda Orchid', h: 1.12, w: 0.88 },       // 7
 
-  { col: 0, row: 2, name: 'Scarlet Hibiscus', h: 1.18, w: 1.02, weight: 8 },
-  { col: 1, row: 2, name: 'Sacred Pink Lotus', h: 0.90, w: 0.90, weight: 6 },
-  { col: 2, row: 2, name: 'Saffron Marigold', h: 0.86, w: 0.82, weight: 11 },
-  { col: 3, row: 2, name: 'Scarlet Poppy', h: 0.94, w: 0.84, weight: 11 },
+  { col: 0, row: 2, name: 'Scarlet Hibiscus', h: 1.28, w: 1.05 },        // 8
+  { col: 1, row: 2, name: 'Sacred Pink Lotus', h: 0.78, w: 0.86 },       // 9
+  { col: 2, row: 2, name: 'Saffron Marigold', h: 0.88, w: 0.82 },        // 10
+  { col: 3, row: 2, name: 'Scarlet Poppy', h: 0.96, w: 0.84 },           // 11
 
-  { col: 0, row: 3, name: 'Wild Meadow Grass', h: 0.76, w: 0.92, weight: 14, isFoliage: true },
-  { col: 1, row: 3, name: 'Wild Purple Lupine', h: 1.22, w: 0.86, weight: 10 },
-  { col: 2, row: 3, name: 'Woodland Fern', h: 0.80, w: 0.98, weight: 12, isFoliage: true },
-  { col: 3, row: 3, name: 'Pink Cosmos Blossom', h: 1.05, w: 0.95, weight: 11 },
+  { col: 0, row: 3, name: 'Wild Meadow Grass', h: 0.72, w: 0.92, isFoliage: true }, // 12
+  { col: 1, row: 3, name: 'Wild Purple Lupine', h: 1.32, w: 0.88 },      // 13
+  { col: 2, row: 3, name: 'Woodland Fern', h: 0.78, w: 0.98, isFoliage: true },     // 14
+  { col: 3, row: 3, name: 'Pink Cosmos Blossom', h: 1.08, w: 0.94 },     // 15
 ];
 
-const BLOOM_INDICES = SPECIES.map((s, i) => (!s.isFoliage ? i : -1)).filter((i) => i >= 0);
-const FOLIAGE_INDICES = SPECIES.map((s, i) => (s.isFoliage ? i : -1)).filter((i) => i >= 0);
+const WORLD_RADIUS = 58;
+const EYE_HEIGHT = 1.48;
 
-const SPECIES_POOL = [];
-SPECIES.forEach((sp, idx) => {
-  for (let i = 0; i < sp.weight; i++) SPECIES_POOL.push(idx);
-});
+// Pond location (front-left scenic pond)
+const POND = { x: -11.5, z: -10.5, rx: 8.2, ry: 6.0 };
 
-// Compact, ultra-dense valley so real flower photos form a seamless carpet with zero bare ground
-const WORLD_RADIUS = 48;
-const FLOWER_COUNT = 9500;
-const EYE_HEIGHT = 1.18;
+function isInsidePond(x, z, margin = 0) {
+  const dx = (x - POND.x) / (POND.rx + margin);
+  const dz = (z - POND.z) / (POND.ry + margin);
+  return dx * dx + dz * dz < 1.0;
+}
+
+// Gentle winding garden path passing through the center
+function distToPath(x, z) {
+  const pathCenterX = Math.sin(z * 0.11) * 3.2;
+  return Math.abs(x - pathCenterX);
+}
 
 function getTerrainHeight(x, z) {
-  const h1 = Math.sin(x * 0.045) * Math.cos(z * 0.045) * 1.45;
-  const h2 = Math.sin(x * 0.11 + 1.3) * Math.sin(z * 0.09 + 0.7) * 0.45;
+  if (isInsidePond(x, z, 0.5)) {
+    const dx = (x - POND.x) / POND.rx;
+    const dz = (z - POND.z) / POND.ry;
+    const d = Math.min(1, Math.hypot(dx, dz));
+    return -0.65 * (1 - d * d);
+  }
+  const h1 = Math.sin(x * 0.045) * Math.cos(z * 0.045) * 1.25;
+  const h2 = Math.sin(x * 0.1 + 1.3) * Math.sin(z * 0.09 + 0.7) * 0.38;
   const dist = Math.hypot(x, z);
-  const centerFlatten = THREE.MathUtils.smoothstep(dist, 1.5, 10);
-  // Gentle valley bowl rising softly toward the horizon so the flower sea fills the view
-  const bowl = THREE.MathUtils.smoothstep(dist, 24, WORLD_RADIUS) * 4.2;
-  return (h1 + h2) * (0.25 + 0.75 * centerFlatten) + bowl;
+  const centerFlatten = THREE.MathUtils.smoothstep(dist, 2, 12);
+  const pondFlatten = THREE.MathUtils.smoothstep(Math.hypot(x - POND.x, z - POND.z), 7.5, 13.0);
+  const bowl = THREE.MathUtils.smoothstep(dist, 28, WORLD_RADIUS) * 3.8;
+  return (h1 + h2) * (0.2 + 0.8 * centerFlatten) * pondFlatten + bowl;
 }
 
 // ==================== SCENE, RENDERER & CINEMATIC BLOOM ====================
 const wrap = document.getElementById('canvas-wrap');
 const scene = new THREE.Scene();
 
-const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.08, 360);
+const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.08, 360);
 camera.position.set(0, getTerrainHeight(0, 0) + EYE_HEIGHT, 0);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.06;
+renderer.toneMappingExposure = 1.05;
 wrap.appendChild(renderer.domElement);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.24,
+  0.22,
   0.55,
   0.84
 );
@@ -78,11 +89,11 @@ composer.addPass(new OutputPass());
 // ==================== SKY DOME WITH CLOUDS & STARS ====================
 const skyUniforms = {
   uTime: { value: 0 },
-  uTopColor: { value: new THREE.Color('#232046') },
-  uMidColor: { value: new THREE.Color('#b64c7d') },
-  uHorizonColor: { value: new THREE.Color('#f7ad6e') },
-  uSunDir: { value: new THREE.Vector3(0.42, 0.16, -0.89).normalize() },
-  uSunColor: { value: new THREE.Color('#ffe2a8') },
+  uTopColor: { value: new THREE.Color('#3a7bd5') },
+  uMidColor: { value: new THREE.Color('#8ec5fc') },
+  uHorizonColor: { value: new THREE.Color('#f7e8c8') },
+  uSunDir: { value: new THREE.Vector3(0.45, 0.25, -0.85).normalize() },
+  uSunColor: { value: new THREE.Color('#fff5d6') },
   uNightMix: { value: 0.0 },
 };
 
@@ -130,16 +141,16 @@ const skyMesh = new THREE.Mesh(
         col = mix(col, uTopColor, smoothstep(0.20, 0.85, h));
 
         if (dir.y > 0.03) {
-          vec2 cloudUv = dir.xz / (dir.y + 0.18) * 0.85 + vec2(uTime * 0.011, uTime * 0.004);
+          vec2 cloudUv = dir.xz / (dir.y + 0.18) * 0.85 + vec2(uTime * 0.010, uTime * 0.004);
           float c = fbm(cloudUv);
           float mask = smoothstep(0.49, 0.84, c) * smoothstep(0.03, 0.22, dir.y);
-          vec3 cloudCol = mix(uHorizonColor * 1.12, vec3(0.98, 0.96, 0.94), 0.45);
+          vec3 cloudCol = mix(uHorizonColor * 1.1, vec3(0.98, 0.96, 0.94), 0.5);
           cloudCol = mix(cloudCol, uTopColor * 1.35, uNightMix * 0.85);
-          col = mix(col, cloudCol, mask * mix(0.50, 0.15, uNightMix));
+          col = mix(col, cloudCol, mask * mix(0.48, 0.15, uNightMix));
         }
 
         float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);
-        col += uSunColor * pow(sunAmt, 10.0) * mix(0.44, 0.18, uNightMix);
+        col += uSunColor * pow(sunAmt, 10.0) * mix(0.42, 0.18, uNightMix);
         col += uSunColor * pow(sunAmt, 210.0) * 1.25;
 
         gl_FragColor = vec4(col, 1.0);
@@ -194,7 +205,7 @@ const starMat = new THREE.ShaderMaterial({
 const stars = new THREE.Points(starGeo, starMat);
 scene.add(stars);
 
-// ==================== TEXTURES, TERRAIN & DISTANT MOUNTAINS ====================
+// ==================== TEXTURES, TERRAIN, GARDEN PATH & SHIMMERING POND ====================
 const loader = new THREE.TextureLoader();
 let loadedCount = 0;
 function onAssetReady() {
@@ -219,7 +230,7 @@ groundTex.colorSpace = THREE.SRGBColorSpace;
 groundTex.wrapS = THREE.RepeatWrapping;
 groundTex.wrapT = THREE.RepeatWrapping;
 
-const terrainGeo = new THREE.PlaneGeometry(WORLD_RADIUS * 2.8, WORLD_RADIUS * 2.8, 128, 128);
+const terrainGeo = new THREE.PlaneGeometry(WORLD_RADIUS * 2.6, WORLD_RADIUS * 2.6, 140, 140);
 terrainGeo.rotateX(-Math.PI / 2);
 const posAttr = terrainGeo.attributes.position;
 for (let i = 0; i < posAttr.count; i++) {
@@ -231,7 +242,7 @@ terrainGeo.computeVertexNormals();
 
 const groundUniforms = {
   uMap: { value: groundTex },
-  uFogColor: { value: new THREE.Color('#f7ad6e') },
+  uFogColor: { value: new THREE.Color('#f7e8c8') },
   uNightMix: { value: 0.0 },
 };
 
@@ -243,10 +254,13 @@ const terrain = new THREE.Mesh(
       varying vec2 vUv;
       varying float vDist;
       varying vec3 vNormal;
+      varying vec3 vWorldPos;
       void main() {
-        vUv = uv * 28.0;
+        vUv = uv * 30.0;
         vNormal = normal;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vec4 mv = viewMatrix * wp;
         vDist = -mv.z;
         gl_Position = projectionMatrix * mv;
       }
@@ -258,14 +272,21 @@ const terrain = new THREE.Mesh(
       varying vec2 vUv;
       varying float vDist;
       varying vec3 vNormal;
+      varying vec3 vWorldPos;
       void main() {
         vec3 tex = texture2D(uMap, vUv).rgb;
-        // Deep natural foliage shadow bed under the dense flower carpet
-        vec3 shadowBed = vec3(0.05, 0.12, 0.04);
-        vec3 col = mix(shadowBed, tex * vec3(0.65, 0.85, 0.55), 0.35);
+        // Soft winding stone-gravel pathway
+        float pathCenter = sin(vWorldPos.z * 0.11) * 3.2;
+        float dPath = abs(vWorldPos.x - pathCenter);
+        float isPath = 1.0 - smoothstep(0.95, 1.65, dPath);
+
+        vec3 meadow = mix(vec3(0.10, 0.24, 0.07), tex * vec3(0.9, 1.2, 0.75), 0.45);
+        vec3 stonePath = vec3(0.46, 0.42, 0.35) * (0.85 + tex.g * 0.35);
+        vec3 col = mix(meadow, stonePath, isPath);
+
         float slope = clamp(dot(vNormal, vec3(0.0, 1.0, 0.0)), 0.55, 1.0);
-        col *= slope * mix(vec3(0.95, 0.92, 0.85), vec3(0.20, 0.28, 0.36), uNightMix);
-        float fog = smoothstep(14.0, 52.0, vDist);
+        col *= slope * mix(vec3(0.95, 0.92, 0.86), vec3(0.20, 0.28, 0.36), uNightMix);
+        float fog = smoothstep(18.0, 62.0, vDist);
         col = mix(col, uFogColor, fog);
         gl_FragColor = vec4(col, 1.0);
       }
@@ -274,8 +295,60 @@ const terrain = new THREE.Mesh(
 );
 scene.add(terrain);
 
+// Shimmering Water Pond with animated ripples
+const pondGeo = new THREE.CircleGeometry(1, 48);
+pondGeo.rotateX(-Math.PI / 2);
+pondGeo.scale(POND.rx, 1, POND.ry);
+const pondUniforms = {
+  uTime: { value: 0 },
+  uSkyColor: skyUniforms.uMidColor,
+  uHorizonColor: skyUniforms.uHorizonColor,
+  uSunColor: skyUniforms.uSunColor,
+  uNightMix: skyUniforms.uNightMix,
+};
+const pondMesh = new THREE.Mesh(
+  pondGeo,
+  new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: pondUniforms,
+    vertexShader: `
+      varying vec3 vWorldPos;
+      varying float vDist;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vec4 mv = viewMatrix * wp;
+        vDist = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uSkyColor;
+      uniform vec3 uHorizonColor;
+      uniform vec3 uSunColor;
+      uniform float uNightMix;
+      varying vec3 vWorldPos;
+      varying float vDist;
+
+      void main() {
+        float ripple = sin(vWorldPos.x * 3.5 + uTime * 2.2) * cos(vWorldPos.z * 3.2 - uTime * 1.8) * 0.5 + 0.5;
+        vec3 deepWater = mix(vec3(0.06, 0.22, 0.26), vec3(0.02, 0.06, 0.12), uNightMix);
+        vec3 reflectCol = mix(uSkyColor, uHorizonColor, 0.45);
+        vec3 col = mix(deepWater, reflectCol, 0.48 + ripple * 0.18);
+        col += uSunColor * pow(ripple, 8.0) * 0.28;
+        float fog = smoothstep(18.0, 62.0, vDist);
+        col = mix(col, uHorizonColor, fog);
+        gl_FragColor = vec4(col, 0.90);
+      }
+    `,
+  })
+);
+pondMesh.position.set(POND.x, -0.08, POND.z);
+scene.add(pondMesh);
+
 // Distant 360° misty mountain silhouettes
-const mtnGeo = new THREE.CylinderGeometry(110, 125, 28, 96, 1, true);
+const mtnGeo = new THREE.CylinderGeometry(115, 130, 30, 96, 1, true);
 const mPos = mtnGeo.attributes.position;
 for (let i = 0; i < mPos.count; i++) {
   if (mPos.getY(i) > 0) {
@@ -311,8 +384,97 @@ scene.add(
   )
 );
 
-// ==================== 9,500+ OVERLAPPING REAL PHOTO FLOWER SEA ("GUCCHA") ====================
-const flowerPlane = new THREE.PlaneGeometry(1, 1, 1, 6);
+// ==================== CURATED 360° BOTANICAL ZONES (DISTINCT SPECIES) ====================
+// Instead of random soup, each direction of the garden has curated flower beds:
+// - Crimson Roses & Blush Peonies along the main path
+// - Tall Golden Sunflowers in the sunlit east meadow
+// - Purple Lavender & Lupine in the north-east slope
+// - Coral Tulips, Daisies & Poppies in the south/west beds
+// - Pink Lotus floating in the pond
+const flowerItems = [];
+
+function addFlower(x, z, spIdx, scaleMult = 1.0, yOverride = null) {
+  const sp = SPECIES[spIdx];
+  const y = yOverride !== null ? yOverride : getTerrainHeight(x, z) - 0.03;
+  const jitter = 0.82 + Math.random() * 0.36;
+  const w = sp.w * jitter * scaleMult;
+  const h = sp.h * jitter * scaleMult;
+  flowerItems.push({
+    x,
+    y,
+    z,
+    w,
+    h,
+    col: sp.col,
+    row: sp.row,
+    name: sp.name,
+    isFoliage: !!sp.isFoliage,
+    phase: Math.random() * Math.PI * 2,
+    bloomDelay: Math.min(2.2, Math.hypot(x, z) * 0.045 + Math.random() * 0.6),
+  });
+}
+
+// 1. Lotus blooms inside the water pond
+for (let i = 0; i < 42; i++) {
+  const ang = Math.random() * Math.PI * 2;
+  const r = Math.sqrt(Math.random()) * 0.82;
+  const x = POND.x + Math.cos(ang) * POND.rx * r;
+  const z = POND.z + Math.sin(ang) * POND.ry * r;
+  addFlower(x, z, 9, 0.85, -0.09);
+}
+
+// 2. Curated 360° flower beds + foliage borders
+const TARGET_FLOWERS = 6800;
+let attempts = 0;
+while (flowerItems.length < TARGET_FLOWERS && attempts < 22000) {
+  attempts++;
+  const ang = Math.random() * Math.PI * 2;
+  const r = 1.6 + Math.pow(Math.random(), 0.62) * (WORLD_RADIUS - 2.5);
+  const x = Math.cos(ang) * r;
+  const z = Math.sin(ang) * r;
+
+  // Keep stone walkway & water pond clear
+  if (distToPath(x, z) < 1.35 || isInsidePond(x, z, 0.6)) continue;
+
+  // Choose species by botanical zone (angle + distance)
+  let spIdx;
+  const normAng = (ang + Math.PI * 2) % (Math.PI * 2);
+
+  if (distToPath(x, z) < 3.2) {
+    // Path borders: Crimson Roses (0), Blush Peonies (1), White Daisies (6), Ferns (14)
+    const borderPool = [0, 0, 1, 1, 6, 14, 12];
+    spIdx = borderPool[Math.floor(Math.random() * borderPool.length)];
+  } else if (normAng < Math.PI * 0.5) {
+    // Quadrant 1: Tall Golden Sunflowers (2) + Scarlet Hibiscus (8) + Meadow Grass (12)
+    const q1 = [2, 2, 2, 8, 10, 12, 14];
+    spIdx = q1[Math.floor(Math.random() * q1.length)];
+  } else if (normAng < Math.PI) {
+    // Quadrant 2: Purple Lavender (5) + Purple Lupine (13) + Blue Orchid (7)
+    const q2 = [5, 5, 5, 13, 13, 7, 12];
+    spIdx = q2[Math.floor(Math.random() * q2.length)];
+  } else if (normAng < Math.PI * 1.5) {
+    // Quadrant 3: Coral Tulips (4) + Scarlet Poppies (11) + Pink Cosmos (15)
+    const q3 = [4, 4, 4, 11, 11, 15, 14];
+    spIdx = q3[Math.floor(Math.random() * q3.length)];
+  } else {
+    // Quadrant 4: Stargazer Lilies (3) + Blush Peonies (1) + Pink Cosmos (15) + White Daisies (6)
+    const q4 = [3, 3, 1, 1, 15, 6, 12];
+    spIdx = q4[Math.floor(Math.random() * q4.length)];
+  }
+
+  // Spawn a tight little cluster (3-5 blooms together) for natural garden fullness
+  const clusterSize = 3 + Math.floor(Math.random() * 3);
+  for (let k = 0; k < clusterSize && flowerItems.length < TARGET_FLOWERS; k++) {
+    const ox = x + (Math.random() - 0.5) * 0.9;
+    const oz = z + (Math.random() - 0.5) * 0.9;
+    if (distToPath(ox, oz) < 1.25 || isInsidePond(ox, oz, 0.5)) continue;
+    const useFoliage = k === clusterSize - 1 && Math.random() < 0.45 ? (Math.random() < 0.5 ? 12 : 14) : spIdx;
+    addFlower(ox, oz, useFoliage);
+  }
+}
+
+const FLOWER_COUNT = flowerItems.length;
+const flowerPlane = new THREE.PlaneGeometry(1, 1, 1, 5);
 flowerPlane.translate(0, 0.5, 0);
 
 const flowerGeo = new THREE.InstancedBufferGeometry();
@@ -325,65 +487,29 @@ const fOffsets = new Float32Array(FLOWER_COUNT * 3);
 const fScales = new Float32Array(FLOWER_COUNT * 2);
 const fCells = new Float32Array(FLOWER_COUNT * 2);
 const fPhases = new Float32Array(FLOWER_COUNT);
+const fDelays = new Float32Array(FLOWER_COUNT);
 const fTints = new Float32Array(FLOWER_COUNT * 3);
 
-const flowerData = [];
-
-// Create 750 tight botanical clusters ("guccha") packed shoulder-to-shoulder
-const CLUSTER_COUNT = 750;
-const clusters = [];
-for (let c = 0; c < CLUSTER_COUNT; c++) {
-  const ang = Math.random() * Math.PI * 2;
-  const r = 1.0 + Math.pow(Math.random(), 0.58) * (WORLD_RADIUS - 1.5);
-  clusters.push({
-    x: Math.cos(ang) * r,
-    z: Math.sin(ang) * r,
-    primarySp: BLOOM_INDICES[Math.floor(Math.random() * BLOOM_INDICES.length)],
-    secondarySp: BLOOM_INDICES[Math.floor(Math.random() * BLOOM_INDICES.length)],
-    spread: 0.35 + Math.random() * 0.85,
-  });
-}
-
-for (let i = 0; i < FLOWER_COUNT; i++) {
-  const cl = clusters[i % CLUSTER_COUNT];
-  const localAng = Math.random() * Math.PI * 2;
-  const localR = Math.pow(Math.random(), 0.7) * cl.spread;
-  const x = cl.x + Math.cos(localAng) * localR;
-  const z = cl.z + Math.sin(localAng) * localR;
-  const y = getTerrainHeight(x, z) - 0.04;
-
-  // Mix primary bloom, secondary bloom, and lush foliage inside each cluster
-  const roll = Math.random();
-  let spIdx;
-  if (roll < 0.52) spIdx = cl.primarySp;
-  else if (roll < 0.76) spIdx = cl.secondarySp;
-  else if (roll < 0.88) spIdx = SPECIES_POOL[Math.floor(Math.random() * SPECIES_POOL.length)];
-  else spIdx = FOLIAGE_INDICES[Math.floor(Math.random() * FOLIAGE_INDICES.length)];
-
-  const sp = SPECIES[spIdx];
-  const sizeJitter = 0.72 + Math.random() * 0.48;
-  const w = sp.w * sizeJitter;
-  const h = sp.h * sizeJitter;
-
-  fOffsets[i * 3] = x;
-  fOffsets[i * 3 + 1] = y;
-  fOffsets[i * 3 + 2] = z;
-  fScales[i * 2] = w;
-  fScales[i * 2 + 1] = h;
-  fCells[i * 2] = sp.col;
-  fCells[i * 2 + 1] = sp.row;
-  fPhases[i] = Math.random() * Math.PI * 2;
-  fTints[i * 3] = 0.88 + Math.random() * 0.22;
-  fTints[i * 3 + 1] = 0.88 + Math.random() * 0.22;
-  fTints[i * 3 + 2] = 0.88 + Math.random() * 0.22;
-
-  flowerData.push({ index: i, x, y, z, w, h, name: sp.name, isFoliage: !!sp.isFoliage });
-}
+flowerItems.forEach((f, i) => {
+  fOffsets[i * 3] = f.x;
+  fOffsets[i * 3 + 1] = f.y;
+  fOffsets[i * 3 + 2] = f.z;
+  fScales[i * 2] = f.w;
+  fScales[i * 2 + 1] = f.h;
+  fCells[i * 2] = f.col;
+  fCells[i * 2 + 1] = f.row;
+  fPhases[i] = f.phase;
+  fDelays[i] = f.bloomDelay;
+  fTints[i * 3] = 0.90 + Math.random() * 0.16;
+  fTints[i * 3 + 1] = 0.90 + Math.random() * 0.16;
+  fTints[i * 3 + 2] = 0.90 + Math.random() * 0.16;
+});
 
 flowerGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(fOffsets, 3));
 flowerGeo.setAttribute('aScale', new THREE.InstancedBufferAttribute(fScales, 2));
 flowerGeo.setAttribute('aCell', new THREE.InstancedBufferAttribute(fCells, 2));
 flowerGeo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(fPhases, 1));
+flowerGeo.setAttribute('aDelay', new THREE.InstancedBufferAttribute(fDelays, 1));
 flowerGeo.setAttribute('aTint', new THREE.InstancedBufferAttribute(fTints, 3));
 
 const flowerUniforms = {
@@ -407,6 +533,7 @@ const flowerMat = new THREE.ShaderMaterial({
     attribute vec2 aScale;
     attribute vec2 aCell;
     attribute float aPhase;
+    attribute float aDelay;
     attribute vec3 aTint;
 
     uniform float uTime;
@@ -422,20 +549,23 @@ const flowerMat = new THREE.ShaderMaterial({
       vHeightUv = uv.y;
 
       float pad = 0.005;
-      vec2 cellUv = vec2(
+      vUv = vec2(
         (aCell.x + mix(pad, 1.0 - pad, uv.x)) * 0.25,
         (3.0 - aCell.y + mix(pad, 1.0 - pad, uv.y)) * 0.25
       );
-      vUv = cellUv;
+
+      // Smooth blooming growth animation when entering the garden
+      float grow = smoothstep(aDelay, aDelay + 1.15, uTime);
+      float bloomScale = mix(0.05, 1.0, grow);
 
       vec3 toCam = normalize(vec3(cameraPosition.x - aOffset.x, 0.0, cameraPosition.z - aOffset.z));
       vec3 right = cross(vec3(0.0, 1.0, 0.0), toCam);
 
-      vec3 localPos = right * (position.x * aScale.x) + vec3(0.0, position.y * aScale.y, 0.0);
+      vec3 localPos = right * (position.x * aScale.x * bloomScale) + vec3(0.0, position.y * aScale.y * bloomScale, 0.0);
 
-      float sway = sin(uTime * 1.15 + aOffset.x * 0.22 + aOffset.z * 0.18 + aPhase) * 0.055;
-      float gust = cos(uTime * 0.55 - aOffset.x * 0.09) * 0.03;
-      float bend = pow(uv.y, 1.55) * aScale.y * (sway + gust);
+      float sway = sin(uTime * 1.25 + aOffset.x * 0.20 + aOffset.z * 0.16 + aPhase) * 0.065;
+      float gust = cos(uTime * 0.58 - aOffset.x * 0.08) * 0.035;
+      float bend = pow(uv.y, 1.55) * aScale.y * bloomScale * (sway + gust);
       localPos += right * bend + toCam * (bend * 0.18);
 
       vec3 worldPos = aOffset + localPos;
@@ -468,9 +598,9 @@ const flowerMat = new THREE.ShaderMaterial({
 
       float baseFade = smoothstep(0.0, 0.08, vHeightUv);
       float alpha = dayCol.a * baseFade;
-      if (alpha < 0.28) discard;
+      if (alpha < 0.26) discard;
 
-      float ao = mix(0.55, 1.0, smoothstep(0.0, 0.36, vHeightUv));
+      float ao = mix(0.58, 1.0, smoothstep(0.0, 0.36, vHeightUv));
       vec3 litDay = dayCol.rgb * vTint * ao;
       litDay *= mix(vec3(0.98, 0.99, 1.01), vec3(1.06, 0.90, 0.80), uSunsetMix);
       litDay += uSunColor * pow(vHeightUv, 2.2) * 0.08;
@@ -485,7 +615,7 @@ const flowerMat = new THREE.ShaderMaterial({
         col = mix(col, bokehCol, dofFade);
       }
 
-      float fog = smoothstep(14.0, 52.0, vDist);
+      float fog = smoothstep(18.0, 62.0, vDist);
       col = mix(col, uFogColor, fog);
 
       gl_FragColor = vec4(col, alpha * (1.0 - dofFade * 0.30));
@@ -497,8 +627,60 @@ const flowerMesh = new THREE.Mesh(flowerGeo, flowerMat);
 flowerMesh.frustumCulled = false;
 scene.add(flowerMesh);
 
+// ==================== 3D ANIMATED BUTTERFLIES & SOARING BIRDS ====================
+const butterflies = [];
+const wingGeo = new THREE.PlaneGeometry(0.11, 0.14);
+wingGeo.translate(0.055, 0, 0);
+const bColors = ['#ff8c42', '#52b7ff', '#ff75a0', '#ffe066', '#c77dff'];
+
+for (let i = 0; i < 18; i++) {
+  const group = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({
+    color: bColors[i % bColors.length],
+    side: THREE.DoubleSide,
+  });
+  const leftWing = new THREE.Mesh(wingGeo, mat);
+  const rightWing = new THREE.Mesh(wingGeo, mat);
+  rightWing.scale.x = -1;
+  leftWing.rotation.x = Math.PI * 0.35;
+  rightWing.rotation.x = Math.PI * 0.35;
+  group.add(leftWing, rightWing);
+
+  const ang = Math.random() * Math.PI * 2;
+  const r = 2.0 + Math.random() * 18.0;
+  group.position.set(Math.cos(ang) * r, 1.0 + Math.random() * 1.4, Math.sin(ang) * r);
+  scene.add(group);
+
+  butterflies.push({
+    group,
+    leftWing,
+    rightWing,
+    target: new THREE.Vector3(Math.cos(ang + 0.5) * r, 1.2, Math.sin(ang + 0.5) * r),
+    phase: Math.random() * Math.PI * 2,
+    speed: 1.4 + Math.random() * 0.9,
+  });
+}
+
+// Distant birds gliding across the sky
+const birds = [];
+const birdWingGeo = new THREE.PlaneGeometry(0.55, 0.16);
+birdWingGeo.translate(0.275, 0, 0);
+for (let i = 0; i < 10; i++) {
+  const g = new THREE.Group();
+  const m = new THREE.MeshBasicMaterial({ color: '#1b1d24', side: THREE.DoubleSide });
+  const lw = new THREE.Mesh(birdWingGeo, m);
+  const rw = new THREE.Mesh(birdWingGeo, m);
+  rw.scale.x = -1;
+  g.add(lw, rw);
+  const ang = Math.random() * Math.PI * 2;
+  const r = 24 + Math.random() * 32;
+  g.position.set(Math.cos(ang) * r, 14 + Math.random() * 10, Math.sin(ang) * r);
+  scene.add(g);
+  birds.push({ group: g, lw, rw, ang, r, y: g.position.y, speed: 0.08 + Math.random() * 0.05, phase: Math.random() * 6 });
+}
+
 // ==================== FLOATING PETALS & NIGHT FIREFLIES ====================
-const particleCount = 340;
+const particleCount = 320;
 const pPos = new Float32Array(particleCount * 3);
 const pPhase = new Float32Array(particleCount);
 const pCol = new Float32Array(particleCount * 3);
@@ -516,7 +698,6 @@ for (let i = 0; i < particleCount; i++) {
   pPos[i * 3 + 1] = 0.4 + Math.random() * 4.0;
   pPos[i * 3 + 2] = Math.sin(ang) * r;
   pPhase[i] = Math.random() * Math.PI * 2;
-
   const c = petalPalette[i % petalPalette.length];
   pCol[i * 3] = c.r;
   pCol[i * 3 + 1] = c.g;
@@ -538,14 +719,12 @@ const particleMat = new THREE.ShaderMaterial({
     uniform float uTime;
     varying vec3 vCol;
     varying float vAlpha;
-
     void main() {
       vCol = aColor;
       vec3 p = position;
       p.x += sin(uTime * 0.4 + aPhase) * 2.2 + mod(uTime * 0.45 + aPhase, 14.0) - 7.0;
       p.y += cos(uTime * 0.65 + aPhase) * 0.5;
       p.z += cos(uTime * 0.35 + aPhase) * 1.8;
-
       vec4 mv = modelViewMatrix * vec4(p, 1.0);
       vAlpha = smoothstep(48.0, 6.0, -mv.z);
       gl_PointSize = clamp(24.0 / -mv.z, 2.0, 8.5);
@@ -570,9 +749,9 @@ scene.add(new THREE.Points(particleGeo, particleMat));
 
 // ==================== CAMERA, 360° LOOK, WALK & MACRO FOCUS ====================
 let yaw = 0;
-let pitch = 0.01;
+let pitch = 0.0;
 let targetYaw = 0;
-let targetPitch = 0.01;
+let targetPitch = 0.0;
 let yawVel = 0;
 let pitchVel = 0;
 let autoPan360 = false;
@@ -640,7 +819,6 @@ function focusOnFlower(f) {
 function pickFlowerAt(clientX, clientY) {
   const ndcX = (clientX / window.innerWidth) * 2 - 1;
   const ndcY = -(clientY / window.innerHeight) * 2 + 1;
-
   const raycaster = new THREE.Raycaster();
   raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
   const ray = raycaster.ray;
@@ -649,7 +827,7 @@ function pickFlowerAt(clientX, clientY) {
   let bestScore = Infinity;
   const closestPt = new THREE.Vector3();
 
-  for (const f of flowerData) {
+  for (const f of flowerItems) {
     if (f.isFoliage) continue;
     const center = new THREE.Vector3(f.x, f.y + f.h * 0.55, f.z);
     const distToCam = center.distanceTo(ray.origin);
@@ -725,7 +903,7 @@ window.addEventListener('keyup', (e) => keys.delete(e.code));
 
 // ==================== SKY MOOD (DEFAULT AUTO CYCLE) ====================
 let skyMode = 'auto';
-let cycleTime = 0.28;
+let cycleTime = 0.16; // starts in bright, crisp natural morning sunlight
 
 const MOOD_PRESETS = {
   morning: {
@@ -735,7 +913,7 @@ const MOOD_PRESETS = {
     sunColor: new THREE.Color('#fff7d6'),
     sunY: 0.42,
     nightMix: 0.0,
-    sunsetMix: 0.15,
+    sunsetMix: 0.12,
     stars: 0.0,
     clock: '07:30 · Morning Dew',
   },
@@ -788,7 +966,7 @@ function lerpPresets(a, b, t) {
 function updateSkyMood(dt) {
   let preset;
   if (skyMode === 'auto') {
-    cycleTime = (cycleTime + dt * 0.022) % 1.0;
+    cycleTime = (cycleTime + dt * 0.018) % 1.0;
     if (cycleTime < 0.33) {
       preset = lerpPresets(MOOD_PRESETS.morning, MOOD_PRESETS.sunset, cycleTime / 0.33);
       skyClockEl.textContent = 'Auto · Golden Hour';
@@ -903,10 +1081,47 @@ function animate() {
 
   skyUniforms.uTime.value = elapsed;
   flowerUniforms.uTime.value = elapsed;
+  pondUniforms.uTime.value = elapsed;
   particleMat.uniforms.uTime.value = elapsed;
   starMat.uniforms.uTime.value = elapsed;
 
   updateSkyMood(dt);
+
+  // Update 3D Butterflies
+  const isNight = skyUniforms.uNightMix.value > 0.6;
+  for (const b of butterflies) {
+    b.group.visible = !isNight;
+    if (isNight) continue;
+    b.phase += dt * 16;
+    const flap = Math.sin(b.phase) * 0.9;
+    b.leftWing.rotation.y = flap;
+    b.rightWing.rotation.y = -flap;
+
+    const toTarget = b.target.clone().sub(b.group.position);
+    if (toTarget.length() < 0.4) {
+      const f = flowerItems[Math.floor(Math.random() * Math.min(400, flowerItems.length))];
+      b.target.set(f.x, f.y + f.h + 0.25 + Math.random() * 0.7, f.z);
+    } else {
+      toTarget.normalize();
+      b.group.position.addScaledVector(toTarget, b.speed * dt);
+      b.group.position.y += Math.sin(b.phase * 0.25) * 0.008;
+      b.group.lookAt(b.group.position.clone().add(toTarget));
+    }
+  }
+
+  // Update soaring Birds
+  for (const bd of birds) {
+    bd.group.visible = !isNight;
+    if (isNight) continue;
+    bd.ang += bd.speed * dt;
+    const nx = Math.cos(bd.ang) * bd.r;
+    const nz = Math.sin(bd.ang) * bd.r;
+    bd.group.lookAt(nx, bd.y, nz);
+    bd.group.position.set(nx, bd.y + Math.sin(elapsed + bd.phase) * 0.6, nz);
+    const flap = Math.sin(elapsed * 6.5 + bd.phase) * 0.42;
+    bd.lw.rotation.z = flap;
+    bd.rw.rotation.z = -flap;
+  }
 
   const moveSpeed = 4.8 * dt;
   const forward = new THREE.Vector3(-Math.sin(targetYaw), 0, -Math.cos(targetYaw));
@@ -933,13 +1148,13 @@ function animate() {
   if (moved && focusedFlower) exitFocus();
 
   const radial = Math.hypot(targetCamPos.x, targetCamPos.z);
-  if (radial > WORLD_RADIUS * 0.65) {
-    targetCamPos.x *= (WORLD_RADIUS * 0.65) / radial;
-    targetCamPos.z *= (WORLD_RADIUS * 0.65) / radial;
+  if (radial > WORLD_RADIUS * 0.68) {
+    targetCamPos.x *= (WORLD_RADIUS * 0.68) / radial;
+    targetCamPos.z *= (WORLD_RADIUS * 0.68) / radial;
   }
 
   if (!focusedFlower) {
-    targetCamPos.y = getTerrainHeight(targetCamPos.x, targetCamPos.z) + EYE_HEIGHT;
+    targetCamPos.y = Math.max(0.4, getTerrainHeight(targetCamPos.x, targetCamPos.z)) + EYE_HEIGHT;
   }
 
   if (!isDragging) {
