@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Endless Flower Valley — 360° Living Garden</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Plus+Jakarta+Sans:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <!-- Minimal top bar: time & subtle utility -->
+  <header class="hud-top" id="hudTop">
+    <div class="sky-clock" id="skyClock">18:45 · Golden Dusk</div>
+    <div class="top-actions">
+      <button type="button" class="glass-btn" id="autoPanBtn" aria-pressed="false" title="360° Slow Tour">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M3 12h18"></path>
+          <path d="M12 3a14 14 0 0 1 0 18"></path>
+        </svg>
+      </button>
+      <button type="button" class="glass-btn" id="soundBtn" aria-pressed="false" title="Ambient breeze & birds">
+        <svg class="icon-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+          <line x1="23" y1="9" x2="17" y2="15"></line>
+          <line x1="17" y1="9" x2="23" y2="15"></line>
+        </svg>
+        <svg class="icon-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+      </button>
+      <button type="button" class="glass-btn" id="hideUiBtn" aria-pressed="false" title="Hide controls">
+        <svg class="icon-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+          <circle cx="12" cy="12" r="3"></circle>
+        </svg>
+        <svg class="icon-closed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+          <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+          <line x1="1" y1="1" x2="23" y2="23"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Subtle onboarding hint (fades out after first interaction) -->
+  <div class="hint-pill" id="hintPill">
+    Drag to look 360° · Tap any flower to walk closer · WASD / Scroll to roam
+  </div>
+
+  <!-- Focused flower caption when walking up close -->
+  <div class="focus-card" id="focusCard" aria-live="polite">
+    <span class="focus-name" id="focusName">Crimson Garden Rose</span>
+    <span class="focus-sub">Tap anywhere or press Esc to step back</span>
+  </div>
+
+  <!-- Minimal bottom sky mood selector -->
+  <nav class="hud-bottom" id="hudBottom" aria-label="Sky mood">
+    <button type="button" class="mood-btn" data-mood="morning">Morning</button>
+    <button type="button" class="mood-btn" data-mood="sunset">Sunset</button>
+    <button type="button" class="mood-btn" data-mood="night">Starry Night</button>
+    <button type="button" class="mood-btn active" data-mood="auto">Auto Cycle</button>
+  </nav>
+
+  <!-- Loading veil -->
+  <div class="loader" id="loader">
+    <div class="loader-ring"></div>
+    <p>Opening the flower valley...</p>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,303 @@
+:root {
+  --glass: rgba(16, 14, 24, 0.36);
+  --border: rgba(255, 255, 255, 0.16);
+  --text: #fbf8f3;
+  --muted: rgba(251, 248, 243, 0.72);
+  --gold: #f6cd79;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0d0a14;
+  color: var(--text);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  user-select: none;
+}
+
+#canvas-wrap {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+#canvas-wrap:active {
+  cursor: grabbing;
+}
+
+/* Top HUD */
+.hud-top {
+  position: fixed;
+  top: 18px;
+  left: 20px;
+  right: 20px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+
+.sky-clock {
+  pointer-events: auto;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+  background: var(--glass);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  padding: 8px 14px;
+  border-radius: 999px;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+}
+
+.top-actions {
+  pointer-events: auto;
+  display: flex;
+  gap: 8px;
+}
+
+.glass-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.glass-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  transform: translateY(-1px);
+}
+
+.glass-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.icon-on,
+.icon-closed {
+  display: none;
+}
+
+.glass-btn[aria-pressed='true'] .icon-off,
+.glass-btn[aria-pressed='true'] .icon-open {
+  display: none;
+}
+
+.glass-btn[aria-pressed='true'] .icon-on,
+.glass-btn[aria-pressed='true'] .icon-closed {
+  display: block;
+}
+
+#autoPanBtn[aria-pressed='true'] {
+  background: var(--gold);
+  color: #191510;
+  border-color: var(--gold);
+}
+
+/* Onboarding hint */
+.hint-pill {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  font-size: 0.76rem;
+  color: var(--muted);
+  background: rgba(12, 10, 18, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+  padding: 7px 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.8s ease;
+}
+
+.hint-pill.hidden {
+  opacity: 0;
+}
+
+/* Focus card for close-up flower inspection */
+.focus-card {
+  position: fixed;
+  bottom: 76px;
+  left: 50%;
+  transform: translate(-50%, 16px);
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 20px;
+  border-radius: 18px;
+  background: rgba(14, 12, 20, 0.52);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.focus-card.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.focus-name {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--gold);
+  letter-spacing: 0.02em;
+}
+
+.focus-sub {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+/* Bottom mood dock */
+.hud-bottom {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+
+.mood-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 500;
+  padding: 7px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+}
+
+.mood-btn:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.mood-btn.active {
+  background: var(--gold);
+  color: #191510;
+  font-weight: 600;
+}
+
+/* UI hidden mode */
+body.ui-hidden .sky-clock,
+body.ui-hidden #soundBtn,
+body.ui-hidden .hud-bottom,
+body.ui-hidden .hint-pill {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Loader */
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: radial-gradient(circle at 50% 40%, #2a182b, #0d0a14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  transition: opacity 0.7s ease;
+}
+
+.loader.done {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loader-ring {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-top-color: var(--gold);
+  animation: spin 0.9s linear infinite;
+}
+
+.loader p {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 1.15rem;
+  color: var(--muted);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 600px) {
+  .hud-top {
+    top: 12px;
+    left: 12px;
+    right: 12px;
+  }
+
+  .hint-pill {
+    top: 60px;
+    font-size: 0.68rem;
+    max-width: calc(100vw - 24px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hud-bottom {
+    bottom: 12px;
+    max-width: calc(100vw - 16px);
+    overflow-x: auto;
+  }
+
+  .mood-btn {
+    padding: 6px 10px;
+    font-size: 0.72rem;
+  }
+}
