@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Flowers Garden — Reel Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="reel.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Studio controls outside the 9:16 Reel frame (hidden in Clean Record mode) -->
+  <aside class="studio-bar" id="studioBar">
+    <button type="button" class="s-btn" id="replayBtn">Replay Code</button>
+    <button type="button" class="s-btn active" data-mood="auto">Auto Sky</button>
+    <button type="button" class="s-btn" data-mood="sunset">Sunset</button>
+    <button type="button" class="s-btn" data-mood="night">Night</button>
+    <button type="button" class="s-btn" id="speedBtn">Speed: 1x</button>
+    <button type="button" class="s-btn accent" id="cleanBtn">Clean Record (F)</button>
+  </aside>
+
+  <!-- 9:16 Vertical Reel Frame -->
+  <main class="reel-frame" id="reelFrame">
+    <!-- Top 60%: Live 3D Botanical Garden -->
+    <section class="garden-stage" id="gardenStage">
+      <div id="reel-canvas-wrap"></div>
+      <div class="reel-clock" id="reelClock">19:11 ☀</div>
+      <div class="stage-fade" aria-hidden="true"></div>
+    </section>
+
+    <!-- Bottom 40%: macOS VS Code Typing Window -->
+    <section class="code-stage" aria-label="Live shader code typing">
+      <div class="editor-window">
+        <div class="editor-titlebar">
+          <div class="traffic-lights" aria-hidden="true">
+            <span class="dot red"></span>
+            <span class="dot yellow"></span>
+            <span class="dot green"></span>
+          </div>
+          <span class="file-tab">garden_shader.glsl</span>
+        </div>
+
+        <div class="editor-body" id="editorBody">
+          <div class="code-lines" id="codeLines"></div>
+        </div>
+
+        <div class="editor-statusbar">
+          <span class="status-live"><i class="live-dot"></i> live</span>
+          <span>GLSL</span>
+          <span id="cursorPos">Ln 1, Col 1</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="reel.js"></script>
+</body>
+</html>
